@@ -1,30 +1,49 @@
 # Adaptive Safety Framework
 
-## Overview
-The Adaptive Safety Framework is a dynamic structure designed to enhance the safety protocols of AI models through continuous adaptation based on deployment experiences. The framework focuses on monitoring AI behavior, integrating user feedback, and modifying safety measures to ensure safe operation in real-world scenarios.
+A policy engine that adapts an AI system's safety posture to observed
+deployment experience — escalate fast, de-escalate carefully.
 
-## Objectives
-- Establish key metrics that will trigger reviews and interventions.
-- Enable the dynamic adaptation of safety protocols based on the AI's performance and user feedback.
-- Facilitate ongoing improvement in AI deployment through rigorous testing and simulation.
+## How it works
+1. **Incident reports** (`{"t": days_ago, "severity": 1..5}`) feed a risk
+   signal: recency-weighted (14-day half-life), severity-superlinear,
+   saturating in [0, 1].
+2. **Levels** map risk bands to postures with concrete actions
+   (rate limits, human review, pausing autonomy).
+3. **Hysteresis**: escalation is immediate; de-escalation requires risk to
+   fall clearly below the lower level's boundary, so the posture cannot flap
+   on noise.
 
-## Project Structure
-- `docs/` : Documentation related to the framework.
-- `src/` : Source code for the Adaptive Safety Framework.
-- `tests/` : Unit and integration tests for the framework.
-
-## Installation
-To install the framework, clone the repository and run the following command:
-
+## Usage
 ```bash
-pip install -r requirements.txt
+python adaptive_safety.py data/incidents.jsonl            # default policy
+python adaptive_safety.py incidents.jsonl --config my.json # custom levels
 ```
 
-## Contributing
-Contributions are welcome! Please see the `CONTRIBUTING.md` file for details on our code of conduct and the process for submitting pull requests.
+Library:
+```python
+from adaptive_safety import Policy, SafetyMonitor
+monitor = SafetyMonitor(Policy.from_dict(config))
+posture = monitor.feed(incidents)   # {"risk": .., "level": .., "actions": [...]}
+```
+
+## Tests
+```bash
+python -m unittest discover -v
+```
+
+## CI
+Actions runs tests + a CLI smoke test on every push.
+
+## Docker
+```bash
+docker build -t adaptive-safety .
+docker run --rm -v "$PWD/data:/data" adaptive-safety /data/incidents.jsonl
+```
+
+## Honest limitations
+The risk signal is a heuristic, not a calibrated probability. Tune the
+half-life and severity weights to your incident cadence, and review level
+boundaries after any real escalation.
 
 ## License
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## Contact
-For any inquiries, please contact Emmanuel Duke at [your-email@example.com].
+MIT
